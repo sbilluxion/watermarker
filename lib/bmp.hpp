@@ -10,7 +10,6 @@ struct Pixel {
 
 class ImageBMP {
 public:
-    // При ошибке загрузки прежнее изображение сохраняется.
     bool load(const std::string& filename);
     bool save(const std::string& filename) const;
 
@@ -18,7 +17,6 @@ public:
     std::uint32_t height() const { return height_; }
     static constexpr std::uint16_t bitDepth() { return 24; }
 
-    // Начало координат в левом верхнем углу. При выходе за границы — std::out_of_range.
     Pixel& pixel(std::uint32_t x, std::uint32_t y);
     const Pixel& pixel(std::uint32_t x, std::uint32_t y) const;
 

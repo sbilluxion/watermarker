@@ -12,7 +12,6 @@ using Bytes = std::vector<std::uint8_t>;
 using Row = std::vector<Pixel>;
 using Rows = std::vector<Row>;
 
-// Независимый образец BMP. Строки передаются сверху вниз.
 inline Bytes bitmap(const Rows& rows, bool topDown = false, unsigned gap = 0) {
     const unsigned width = rows.front().size();
     const unsigned height = rows.size();

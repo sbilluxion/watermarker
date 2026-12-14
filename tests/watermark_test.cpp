@@ -66,4 +66,4 @@ TEST_F(Watermark, RejectsInvalidInput) {
 TEST_F(Watermark, RequiresArguments) {
     EXPECT_NE(run(""), 0);
 }
-} // namespace
+}

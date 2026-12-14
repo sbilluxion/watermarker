@@ -8,7 +8,6 @@ namespace {
 static_assert(sizeof(Pixel) == 3);
 constexpr unsigned headerSize = 14 + 40;
 
-// Поля BMP записаны младшим байтом вперёд.
 std::uint32_t readLE(const unsigned char* p, int bytes = 4) {
     std::uint32_t value = 0;
     for (int i = bytes - 1; i >= 0; --i) {
@@ -52,7 +51,6 @@ bool ImageBMP::load(const std::string& filename) {
         return false;
     }
 
-    // Windows BMP v3, одна плоскость, 24 бита на пиксель, без сжатия.
     if (h[0] != 'B' || h[1] != 'M' || readLE(h + 14) != 40 ||
         readLE(h + 26, 2) != 1 || readLE(h + 28, 2) != bitDepth() ||
         readLE(h + 30) != 0) {
@@ -62,14 +60,12 @@ bool ImageBMP::load(const std::string& filename) {
     const auto offset = readLE(h + 10);
     const auto w = readLE(h + 18);
     const auto rawHeight = readLE(h + 22);
-    // Отрицательная высота означает хранение строк сверху вниз.
     const bool topDown = rawHeight > INT32_MAX;
     const auto rows = topDown ? 0u - rawHeight : rawHeight;
     if (!w || w > INT32_MAX || !rows || rows > INT32_MAX || offset < headerSize) {
         return false;
     }
 
-    // Проверяем размер до выделения памяти. В BMP размер файла занимает 32 бита.
     const std::uint64_t rowBytes = 3ULL * w;
     const auto pad = padding(rowBytes);
     const auto end = offset + (rowBytes + pad) * rows;
@@ -101,7 +97,6 @@ bool ImageBMP::save(const std::string& filename) const {
     const auto pad = padding(rowBytes);
     const auto imageSize = (rowBytes + pad) * height_;
 
-    // Создаём стандартные заголовки BITMAPFILEHEADER и BITMAPINFOHEADER.
     unsigned char h[headerSize] = {'B', 'M'};
     writeLE(h + 2, headerSize + imageSize);
     writeLE(h + 10, headerSize);
@@ -116,7 +111,6 @@ bool ImageBMP::save(const std::string& filename) const {
     if (!output.write(reinterpret_cast<const char*>(h), sizeof h)) {
         return false;
     }
-    // Положительная высота в заголовке требует записи снизу вверх.
     for (auto y = height_; y > 0; --y) {
         const Pixel* row = pixels_.data() + (y - 1) * width_;
         output.write(reinterpret_cast<const char*>(row), rowBytes);

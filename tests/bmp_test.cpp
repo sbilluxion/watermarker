@@ -46,7 +46,6 @@ TEST_F(BmpFiles, RejectsTruncatedFiles) {
 
 TEST_F(BmpFiles, RejectsInvalidHeaders) {
     const auto valid = bitmap({{{1, 2, 3}}});
-    // Сигнатура, смещение, размеры, плоскости, глубина и сжатие.
     for (unsigned offset : {0u, 10u, 14u, 18u, 22u, 26u, 28u, 30u}) {
         SCOPED_TRACE(offset);
         auto bytes = valid;
