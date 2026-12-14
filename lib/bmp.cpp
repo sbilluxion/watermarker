@@ -51,7 +51,8 @@ bool ImageBMP::load(const std::string& filename) {
         return false;
     }
 
-    if (h[0] != 'B' || h[1] != 'M' || readLE(h + 14) != 40 ||
+    const auto dibSize = readLE(h + 14);
+    if (h[0] != 'B' || h[1] != 'M' || (dibSize != 40 && dibSize != 124) ||
         readLE(h + 26, 2) != 1 || readLE(h + 28, 2) != bitDepth() ||
         readLE(h + 30) != 0) {
         return false;
@@ -62,7 +63,7 @@ bool ImageBMP::load(const std::string& filename) {
     const auto rawHeight = readLE(h + 22);
     const bool topDown = rawHeight > INT32_MAX;
     const auto rows = topDown ? 0u - rawHeight : rawHeight;
-    if (!w || w > INT32_MAX || !rows || rows > INT32_MAX || offset < headerSize) {
+    if (!w || w > INT32_MAX || !rows || rows > INT32_MAX || offset < 14 + dibSize) {
         return false;
     }
 
