@@ -5,25 +5,25 @@
 #include <vector>
 
 struct Pixel {
-    uint8_t blue;
-    uint8_t green;
-    uint8_t red;
+    std::uint8_t blue, green, red;
 };
 
-class BmpImage {
+class ImageBMP {
 public:
-    bool Load(const std::string& path);
-    bool Save(const std::string& path) const;
+    // При ошибке загрузки прежнее изображение сохраняется.
+    bool load(const std::string& filename);
+    bool save(const std::string& filename) const;
 
-    int GetWidth() const;
-    int GetHeight() const;
+    std::uint32_t width() const { return width_; }
+    std::uint32_t height() const { return height_; }
+    static constexpr std::uint16_t bitDepth() { return 24; }
 
-    Pixel& GetPixel(int x, int y);
-    const Pixel& GetPixel(int x, int y) const;
+    // Начало координат в левом верхнем углу. При выходе за границы — std::out_of_range.
+    Pixel& pixel(std::uint32_t x, std::uint32_t y);
+    const Pixel& pixel(std::uint32_t x, std::uint32_t y) const;
 
 private:
-    int width = 0;
-    int height = 0;
-    uint16_t bits_per_pixel = 24;
-    std::vector<Pixel> pixels;
+    std::uint32_t width_ = 0;
+    std::uint32_t height_ = 0;
+    std::vector<Pixel> pixels_;
 };
