@@ -76,7 +76,7 @@ cmake --build build
 ### Usage
 
 > [!TIP]
-> You can try our app by using prepared BMP files located in bmp_examples
+> You can try our app by using prepared BMP files located in [bmp_examples](/bmp_examples/)
 
 Run the program with three arguments:
 
