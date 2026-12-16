@@ -54,3 +54,22 @@ TEST_F(BmpFiles, RejectsInvalidHeaders) {
         EXPECT_FALSE(ImageBMP{}.load("bad.bmp"));
     }
 }
+
+TEST_F(BmpFiles, ReadsV5PixelsAfterExtendedHeader) {
+    auto bytes = bitmap({{{10, 20, 30}}}, false, 124 - 40);
+    bytes[14] = 124;
+    writeFile("v5.bmp", bytes);
+    ImageBMP image;
+    ASSERT_TRUE(image.load("v5.bmp"));
+    EXPECT_EQ(image.pixel(0, 0).blue, 10);
+    EXPECT_EQ(image.pixel(0, 0).green, 20);
+    EXPECT_EQ(image.pixel(0, 0).red, 30);
+}
+
+TEST_F(BmpFiles, RejectsPixelOffsetInsideV5Header) {
+    auto bytes = bitmap({{{10, 20, 30}}}, false, 124 - 40);
+    bytes[14] = 124;
+    bytes[10] = 137;
+    writeFile("bad.bmp", bytes);
+    EXPECT_FALSE(ImageBMP{}.load("bad.bmp"));
+}
