@@ -55,8 +55,8 @@
 Clone the repository and navigate to the project directory:
 
 ```bash
-git clone https://github.com/sbilluxion/ISRPO_lab6.git
-cd ISRPO_lab6
+git clone https://github.com/sbilluxion/watermarker
+cd watermarker
 ```
 
 ### Building the Project
@@ -74,6 +74,9 @@ cmake --build build
 ```
 
 ### Usage
+
+> [!TIP]
+> You can try our app by using prepared BMP files located in bmp_examples
 
 Run the program with three arguments:
 
