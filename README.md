@@ -4,7 +4,7 @@
 > Made by: Sergey Balberin, Pavel Garifulin, M3101 \
 > Checked by: Vladislav Povyshev
 
-- Project name: Console watermark overprinter 
+- Project name: Watermarker
 - Purpose of the project: creating a console app that adds watermark to a BMP image 
 
 ## Table of contents
