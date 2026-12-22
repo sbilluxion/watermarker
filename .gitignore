@@ -68,3 +68,6 @@ Testing/
 .cache/
 
 .DS_Store
+
+# Example bmp files
+*.bmp

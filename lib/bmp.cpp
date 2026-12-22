@@ -4,122 +4,237 @@
 #include <stdexcept>
 #include <utility>
 
-namespace {
+// Отключаем выравнивание между полями структур
+#pragma pack(push, 1)
+
+struct BmpFileHeader {
+    uint16_t signature;
+    uint32_t file_size;
+    uint16_t reserved1;
+    uint16_t reserved2;
+    uint32_t offset;
+};
+
+struct BmpInfoHeader {
+    uint32_t header_size;
+    int32_t width;
+    int32_t height;
+    uint16_t planes;
+    uint16_t bits_per_pixel;
+    uint32_t compression;
+    uint32_t image_size;
+    int32_t x_pixels_per_meter;
+    int32_t y_pixels_per_meter;
+    uint32_t colors_used;
+    uint32_t important_colors;
+};
+
+#pragma pack(pop)
+
+static_assert(sizeof(BmpFileHeader) == 14);
+static_assert(sizeof(BmpInfoHeader) == 40);
 static_assert(sizeof(Pixel) == 3);
-constexpr unsigned headerSize = 14 + 40;
 
-std::uint32_t readLE(const unsigned char* p, int bytes = 4) {
-    std::uint32_t value = 0;
-    for (int i = bytes - 1; i >= 0; --i) {
-        value = (value << 8) | p[i];
+// Размер каждой строки BMP должен быть кратен 4 байтам
+static uint32_t GetPadding(uint64_t row_size) {
+    return (4 - row_size % 4) % 4;
+}
+
+uint32_t ImageBMP::width() const {
+    return width_;
+}
+
+uint32_t ImageBMP::height() const {
+    return height_;
+}
+
+Pixel& ImageBMP::pixel(uint32_t x, uint32_t y) {
+    if(x >= width_ || y >= height_) {
+        throw std::out_of_range("Invalid pixel coordinates");
     }
-    return value;
+
+    return pixels_[static_cast<size_t>(y) * width_ + x];
 }
 
-void writeLE(unsigned char* p, std::uint32_t value, int bytes = 4) {
-    for (int i = 0; i < bytes; ++i) {
-        p[i] = static_cast<unsigned char>(value);
-        value >>= 8;
+const Pixel& ImageBMP::pixel(uint32_t x, uint32_t y) const {
+    if(x >= width_ || y >= height_) {
+        throw std::out_of_range("Invalid pixel coordinates");
     }
-}
 
-unsigned padding(std::uint64_t rowBytes) {
-    return (4 - rowBytes % 4) % 4;
-}
-}
-
-const Pixel& ImageBMP::pixel(std::uint32_t x, std::uint32_t y) const {
-    if (x >= width_ || y >= height_) {
-        throw std::out_of_range("BMP pixel coordinates");
-    }
-    return pixels_.at(y * width_ + x);
-}
-
-Pixel& ImageBMP::pixel(std::uint32_t x, std::uint32_t y) {
-    return const_cast<Pixel&>(std::as_const(*this).pixel(x, y));
+    return pixels_[static_cast<size_t>(y) * width_ + x];
 }
 
 bool ImageBMP::load(const std::string& filename) {
-    std::ifstream input(filename, std::ios::binary | std::ios::ate);
-    const std::streamoff size = input.tellg();
-    if (size < headerSize) {
-        return false;
-    }
-    input.seekg(0);
-    unsigned char h[headerSize];
-    if (!input.read(reinterpret_cast<char*>(h), sizeof h)) {
+    std::ifstream file(filename, std::ios::binary | std::ios::ate);
+
+    if(!file.is_open()) {
         return false;
     }
 
-    const auto dibSize = readLE(h + 14);
-    if (h[0] != 'B' || h[1] != 'M' || (dibSize != 40 && dibSize != 124) ||
-        readLE(h + 26, 2) != 1 || readLE(h + 28, 2) != bitDepth() ||
-        readLE(h + 30) != 0) {
+    // Получаем размер файла и возвращаемся в начало
+    std::streamoff file_size = file.tellg();
+    std::streamoff header_size = sizeof(BmpFileHeader) + sizeof(BmpInfoHeader);
+
+    if(file_size < header_size) {
         return false;
     }
 
-    const auto offset = readLE(h + 10);
-    const auto w = readLE(h + 18);
-    const auto rawHeight = readLE(h + 22);
-    const bool topDown = rawHeight > INT32_MAX;
-    const auto rows = topDown ? 0u - rawHeight : rawHeight;
-    if (!w || w > INT32_MAX || !rows || rows > INT32_MAX || offset < 14 + dibSize) {
+    file.seekg(0);
+
+    BmpFileHeader file_header{};
+    BmpInfoHeader info_header{};
+
+    // Считываем заголовки файла и изображения
+    file.read(reinterpret_cast<char*>(&file_header), sizeof(file_header));
+    file.read(reinterpret_cast<char*>(&info_header), sizeof(info_header));
+
+    if(!file) {
         return false;
     }
 
-    const std::uint64_t rowBytes = 3ULL * w;
-    const auto pad = padding(rowBytes);
-    const auto end = offset + (rowBytes + pad) * rows;
-    if (end > UINT32_MAX || end > static_cast<std::uint64_t>(size)) {
+    // Проверяем сигнатуру BM
+    if(file_header.signature != 0x4D42) {
         return false;
     }
 
-    std::vector<Pixel> data(static_cast<std::size_t>(w) * rows);
-    input.seekg(offset);
-    for (unsigned i = 0; i < rows; ++i) {
-        const auto y = topDown ? i : rows - 1 - i;
-        char skipped[3];
-        if (!input.read(reinterpret_cast<char*>(data.data() + y * w), rowBytes) ||
-            !input.read(skipped, pad)) {
+    // Поддерживаем информационные заголовки BMP V3 и V5
+    if(info_header.header_size != 40 && info_header.header_size != 124) {
+        return false;
+    }
+
+    // Поддерживаем только 24-битные BMP без сжатия
+    if(info_header.planes != 1 || info_header.bits_per_pixel != bitDepth() ||
+        info_header.compression != 0) {
+        return false;
+    }
+
+    if(info_header.width <= 0 || info_header.height == 0 ||
+        info_header.height == INT32_MIN) {
+        return false;
+    }
+
+    // Пиксели должны начинаться после обоих заголовков
+    if(file_header.offset < sizeof(BmpFileHeader) + info_header.header_size) {
+        return false;
+    }
+
+    bool top_down = false;
+
+    // Отрицательная высота означает хранение строк сверху вниз
+    if(info_header.height < 0) {
+        top_down = true;
+        info_header.height = -info_header.height;
+    }
+
+    uint32_t width = info_header.width;
+    uint32_t height = info_header.height;
+
+    uint64_t row_size = static_cast<uint64_t>(width) * sizeof(Pixel);
+    uint32_t padding = GetPadding(row_size);
+    uint64_t image_size = (row_size + padding) * height;
+
+    // Проверяем, что файл содержит все пиксели
+    if(file_header.offset + image_size > UINT32_MAX ||
+        file_header.offset + image_size > static_cast<uint64_t>(file_size)) {
+        return false;
+    }
+
+    std::vector<Pixel> pixels(static_cast<size_t>(width) * height);
+
+    // Переходим к началу пикселей
+    file.seekg(file_header.offset);
+
+    for(uint32_t i = 0; i < height; ++i) {
+        uint32_t y = i;
+
+        // При положительной высоте строки хранятся снизу вверх
+        if(!top_down) {
+            y = height - i - 1;
+        }
+
+        Pixel* row = pixels.data() + static_cast<size_t>(y) * width;
+
+        file.read(reinterpret_cast<char*>(row), row_size);
+
+        // Пропускаем байты выравнивания
+        file.ignore(padding);
+
+        if(!file) {
             return false;
         }
     }
-    pixels_ = std::move(data);
-    width_ = w;
-    height_ = rows;
+
+    width_ = width;
+    height_ = height;
+    pixels_ = std::move(pixels);
+
     return true;
 }
 
 bool ImageBMP::save(const std::string& filename) const {
-    if (pixels_.empty()) {
+    if(pixels_.empty()) {
         return false;
     }
-    const auto rowBytes = width_ * sizeof(Pixel);
-    const auto pad = padding(rowBytes);
-    const auto imageSize = (rowBytes + pad) * height_;
 
-    unsigned char h[headerSize] = {'B', 'M'};
-    writeLE(h + 2, headerSize + imageSize);
-    writeLE(h + 10, headerSize);
-    writeLE(h + 14, 40);
-    writeLE(h + 18, width_);
-    writeLE(h + 22, height_);
-    writeLE(h + 26, 1, 2);
-    writeLE(h + 28, bitDepth(), 2);
-    writeLE(h + 34, imageSize);
+    uint64_t row_size = static_cast<uint64_t>(width_) * sizeof(Pixel);
+    uint32_t padding = GetPadding(row_size);
+    uint64_t image_size = (row_size + padding) * height_;
 
-    std::ofstream output(filename, std::ios::binary);
-    if (!output.write(reinterpret_cast<const char*>(h), sizeof h)) {
+    uint32_t header_size = sizeof(BmpFileHeader) + sizeof(BmpInfoHeader);
+
+    if(header_size + image_size > UINT32_MAX) {
         return false;
     }
-    for (auto y = height_; y > 0; --y) {
-        const Pixel* row = pixels_.data() + (y - 1) * width_;
-        output.write(reinterpret_cast<const char*>(row), rowBytes);
-        output.write("\0\0\0", pad);
-        if (!output) {
+
+    BmpFileHeader file_header{};
+    BmpInfoHeader info_header{};
+
+    // Заполняем заголовок файла
+    file_header.signature = 0x4D42;
+    file_header.file_size = header_size + image_size;
+    file_header.offset = header_size;
+
+    // Заполняем заголовок изображения
+    info_header.header_size = sizeof(BmpInfoHeader);
+    info_header.width = width_;
+    info_header.height = height_;
+    info_header.planes = 1;
+    info_header.bits_per_pixel = bitDepth();
+    info_header.compression = 0;
+    info_header.image_size = image_size;
+
+    std::ofstream file(filename, std::ios::binary);
+
+    if(!file.is_open()) {
+        return false;
+    }
+
+    file.write(reinterpret_cast<const char*>(&file_header), sizeof(file_header));
+    file.write(reinterpret_cast<const char*>(&info_header), sizeof(info_header));
+
+    if(!file) {
+        return false;
+    }
+
+    char empty_bytes[3] = {};
+
+    // Записываем строки изображения снизу вверх
+    for(uint32_t i = 0; i < height_; ++i) {
+        uint32_t y = height_ - i - 1;
+
+        const Pixel* row = pixels_.data() + static_cast<size_t>(y) * width_;
+
+        file.write(reinterpret_cast<const char*>(row), row_size);
+
+        // Дополняем строку нулевыми байтами до кратности 4
+        file.write(empty_bytes, padding);
+
+        if(!file) {
             return false;
         }
     }
-    output.close();
-    return !output.fail();
+
+    file.close();
+
+    return !file.fail();
 }
