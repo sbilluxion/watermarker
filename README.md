@@ -78,10 +78,10 @@ cmake --build build
 > [!TIP]
 > You can try our app by using prepared BMP files located in [bmp_examples](/bmp_examples/)
 
-Run the program with three arguments:
+Pass three file paths and optionally specify the watermark opacity.
 
 ```bash
-./build/watermark <input.bmp> <watermark.bmp> <output.bmp>
+./build/watermark <input.bmp> <watermark.bmp> <output.bmp> [alpha]
 ```
 
 | Argument | Description |
@@ -89,15 +89,16 @@ Run the program with three arguments:
 | `input.bmp` | Path to the original BMP image |
 | `watermark.bmp` | Path to the watermark BMP image |
 | `output.bmp` | Path to the resulting BMP image |
+| `alpha` | Optional fraction (`0.3`–`0.5`) or percentage (`30`–`50`) without the `%` sign. Both ranges include their endpoints. Default is `0.5` (50%). |
 
-Example:
+These commands produce identical images at 40% opacity.
 
 ```bash
-./build/watermark original.bmp logo.bmp result.bmp
+./build/watermark original.bmp logo.bmp result.bmp 0.4
+./build/watermark original.bmp logo.bmp result-percent.bmp 40
 ```
 
-The program applies the watermark to the bottom-right corner of the original
-image with 50% opacity and saves the result as `result.bmp`.
+Decimal percentages are also valid. For example, `42.5` and `0.425` both set the opacity to 42.5%.
 
 ### Image Requirements
 
@@ -121,7 +122,7 @@ ctest --test-dir build --output-on-failure
 
 
 The program applies a watermark using an alpha blending algorithm
-with a fixed opacity of 50% (α = 0.5).
+with an opacity of 30% to 50%. Fractional channel values are rounded down.
 
 ### How It Works
 
@@ -142,7 +143,7 @@ $$
 C_{result} = C_{original} \cdot (1 - \alpha) + C_{watermark} \cdot \alpha
 $$
 
-Since the opacity is fixed at 50%, the formula simplifies to:
+At the default opacity of 50%, the formula simplifies to:
 
 $$
 C_{result} = \frac{C_{original} + C_{watermark}}{2}
@@ -187,7 +188,6 @@ The following improvements could be implemented in future versions
 of the project:
 
 - **Additional image formats** — support for PNG, JPEG and other image formats.
-- **Adjustable opacity** — allow users to specify watermark opacity through command-line arguments.
 - **Custom watermark positioning** — support placement in different corners, the center or at user-defined coordinates.
 - **Automatic resizing** — scale the watermark to fit the original image while preserving its aspect ratio.
 - **Transparency support** — support 32-bit images with an alpha channel.

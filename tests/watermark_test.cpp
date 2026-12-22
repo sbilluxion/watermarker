@@ -63,6 +63,36 @@ TEST_F(Watermark, RejectsInvalidInput) {
     EXPECT_FALSE(fs::exists("out.bmp"));
 }
 
+TEST_F(Watermark, AcceptsCustomOpacity) {
+    for (const auto& [alpha, expected] : std::vector<std::pair<std::string, Pixel>>{
+             {"0.3", {83, 147, 244}}, {"0.4", {108, 162, 246}}, {"0.5", light}}) {
+        SCOPED_TRACE(alpha);
+        ASSERT_EQ(run("base.bmp mark.bmp out.bmp " + alpha), 0);
+        Rows rows(3, Row(3, color));
+        rows.back().back() = expected;
+        EXPECT_EQ(readFile("out.bmp"), bitmap(rows));
+    }
+}
+
+TEST_F(Watermark, PercentagesMatchFractions) {
+    for (const auto& [percent, fraction] : std::vector<std::pair<std::string, std::string>>{
+             {"30", "0.3"}, {"40", "0.4"}, {"42.5", "0.425"}, {"50", "0.5"}}) {
+        SCOPED_TRACE(percent);
+        ASSERT_EQ(run("base.bmp mark.bmp fraction.bmp " + fraction), 0);
+        ASSERT_EQ(run("base.bmp mark.bmp percent.bmp " + percent), 0);
+        EXPECT_EQ(readFile("percent.bmp"), readFile("fraction.bmp"));
+    }
+}
+
+TEST_F(Watermark, RejectsInvalidOpacity) {
+    for (const std::string alpha : {"0.299", "0.501", "29.99", "50.01", "40%",
+                                    "nan", "inf", "0.4abc", "0.4 0.5"}) {
+        SCOPED_TRACE(alpha);
+        EXPECT_NE(run("base.bmp mark.bmp out.bmp " + alpha), 0);
+        EXPECT_FALSE(fs::exists("out.bmp"));
+    }
+}
+
 TEST_F(Watermark, RequiresArguments) {
     EXPECT_NE(run(""), 0);
 }
