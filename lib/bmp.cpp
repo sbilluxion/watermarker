@@ -48,6 +48,14 @@ uint32_t ImageBMP::height() const {
     return height_;
 }
 
+Pixel& ImageBMP::pixel(uint32_t x, uint32_t y) {
+    if(x >= width_ || y >= height_) {
+        throw std::out_of_range("Invalid pixel coordinates");
+    }
+
+    return pixels_[static_cast<size_t>(y) * width_ + x];
+}
+
 const Pixel& ImageBMP::pixel(uint32_t x, uint32_t y) const {
     if(x >= width_ || y >= height_) {
         throw std::out_of_range("Invalid pixel coordinates");

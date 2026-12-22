@@ -2,28 +2,11 @@
 
 #include <filesystem>
 #include <iostream>
-#include <sstream>
 
 int main(int argc, char** argv) {
-    if (argc != 4 && argc != 5) {
-        std::cerr << "Использование: " << argv[0] << " original.bmp mark.bmp output.bmp [alpha]\n";
+    if (argc != 4) {
+        std::cerr << "Использование: " << argv[0] << " original.bmp mark.bmp output.bmp\n";
         return 1;
-    }
-
-    double alpha = defaultAlpha;
-    if (argc == 5) {
-        std::istringstream input(argv[4]);
-        if (!(input >> std::noskipws >> alpha) || !input.eof()) {
-            std::cerr << "Введите alpha числом без знака процента.\\n";
-            return 1;
-        }
-        if (alpha >= 30 && alpha <= 50) {
-            alpha /= 100;
-        }
-        if (!isValidAlpha(alpha)) {
-            std::cerr << "Допустимые значения alpha: 0.3–0.5 или 30–50 включительно.\n";
-            return 1;
-        }
     }
 
     ImageBMP image, mark;
@@ -42,7 +25,7 @@ int main(int argc, char** argv) {
         std::cerr << "Для результата укажите файл, отличный от входных.\n";
         return 1;
     }
-    if (!applyWatermark(image, mark, alpha)) {
+    if (!applyWatermark(image, mark)) {
         std::cerr << "Водяной знак больше оригинала.\n";
         return 1;
     }
