@@ -1,10 +1,14 @@
 #include "watermark.hpp"
 
-bool applyWatermark(ImageBMP& image, const ImageBMP& mark) {
-    if (!mark.width() || !mark.height() ||
+bool applyWatermark(ImageBMP& image, const ImageBMP& mark, double alpha) {
+    if (!isValidAlpha(alpha) || !mark.width() || !mark.height() ||
         mark.width() > image.width() || mark.height() > image.height()) {
         return false;
     }
+
+    const auto blend = [alpha](int original, int watermark) {
+        return static_cast<std::uint8_t>(original + (watermark - original) * alpha);
+    };
 
     const auto left = image.width() - mark.width();
     const auto top = image.height() - mark.height();
@@ -12,9 +16,9 @@ bool applyWatermark(ImageBMP& image, const ImageBMP& mark) {
         for (std::uint32_t x = 0; x < mark.width(); ++x) {
             Pixel& dst = image.pixel(left + x, top + y);
             const Pixel& src = mark.pixel(x, y);
-            dst.blue = (dst.blue + src.blue) / 2;
-            dst.green = (dst.green + src.green) / 2;
-            dst.red = (dst.red + src.red) / 2;
+            dst.blue = blend(dst.blue, src.blue);
+            dst.green = blend(dst.green, src.green);
+            dst.red = blend(dst.red, src.red);
         }
     }
     return true;
