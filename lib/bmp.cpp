@@ -97,7 +97,8 @@ bool ImageBMP::load(const std::string& filename) {
         return false;
     }
 
-    if(info_header.header_size != sizeof(BmpInfoHeader)) {
+    // Поддерживаем информационные заголовки BMP V3 и V5
+    if(info_header.header_size != 40 && info_header.header_size != 124) {
         return false;
     }
 
@@ -112,8 +113,8 @@ bool ImageBMP::load(const std::string& filename) {
         return false;
     }
 
-    // Пиксели должны начинаться после заголовков
-    if(file_header.offset < header_size) {
+    // Пиксели должны начинаться после обоих заголовков
+    if(file_header.offset < sizeof(BmpFileHeader) + info_header.header_size) {
         return false;
     }
 
